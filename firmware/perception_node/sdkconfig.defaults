@@ -1,0 +1,20 @@
+# idf.py set-target esp32p4 avant le premier build
+CONFIG_IDF_TARGET="esp32p4"
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+
+# PSRAM 32 Mo : tampons caméra, modèles, recadrages
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_SPEED_200M=y
+CONFIG_CACHE_L2_CACHE_256KB=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_400=y
+
+# ESP-DL : les latences publiées sont mesurées avec -O2
+CONFIG_COMPILER_OPTIMIZATION_PERF=y
+
+# réseau : Wi-Fi porté par le C6 (esp_hosted + esp_wifi_remote) — VÉRIFIER selon la carte
+CONFIG_EXAMPLE_CONNECT_WIFI=y
+CONFIG_EXAMPLE_CONNECT_IPV6=n
+
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_FREERTOS_HZ=1000

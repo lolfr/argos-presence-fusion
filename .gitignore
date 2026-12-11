@@ -1,0 +1,19 @@
+# judge runtime: real config, client certificates, biometric references
+config.toml
+certs/
+refs/
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.DS_Store
+# ESP-IDF (also in each firmware folder)
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+firmware/*/main/certs/*.pem
+firmware/*/main/certs/*.crt
+firmware/*/main/certs/*.key

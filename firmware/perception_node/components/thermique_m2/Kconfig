@@ -1,0 +1,12 @@
+menu "thermique (MLX90640)"
+    config M2_I2C_SDA_GPIO
+        int "MLX90640 SDA -> GPIO"
+        default 7
+    config M2_I2C_SCL_GPIO
+        int "MLX90640 SCL -> GPIO"
+        default 8
+    config M2_I2C_FREQ_KHZ
+        int "Fréquence I2C (kHz) — 100 = valeur éprouvée sur le banc M2 (I²C logiciel) ; monter si le câblage le tient"
+        default 100
+        range 50 1000
+endmenu

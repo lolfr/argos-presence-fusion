@@ -1,0 +1,9 @@
+# Versions laissées ouvertes : à figer au premier build réussi (idf.py update-dependencies).
+dependencies:
+  idf: ">=5.4"
+  espressif/esp_video: "*"                 # caméra MIPI-CSI + ISP (V4L2)
+  espressif/pedestrian_detect: "*"         # N1 : corps, 224×224, ~50 ms sur P4
+  espressif/human_face_detect: "*"         # visages + 5 points, MSR+MNP
+  espressif/human_face_recognition: "*"    # empreinte (phase P3)
+  espressif/esp_wifi_remote: "*"           # Wi-Fi via le C6
+  espressif/esp_hosted: "*"

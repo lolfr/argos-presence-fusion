@@ -1,0 +1,35 @@
+menu "MLN BLE node"
+    config BLE_NODE_NAME
+        string "Nom du nœud (→ lifeos/ble/<nom>/adv, lifeos/sys/ble-<nom>/status)"
+        default "entree"
+    config BLE_MQTT_URI
+        string "URI du broker (mTLS, CN du certificat client = username)"
+        default "mqtts://mqtt.example.internal:8884"
+    config BLE_FLUSH_MS
+        int "Période de publication du lot d'adresses (ms)"
+        default 5000
+    config BLE_STATUS_S
+        int "Période du battement lifeos/sys/ble-<nom>/status (s) — c'est le champ `interval` déclaré au juge"
+        default 300
+    config BLE_RSSI_MIN
+        int "RSSI minimal retenu (dBm) — en dessous, l'annonce est ignorée à la capture"
+        default -92
+    config BLE_SCAN_ITVL_MS
+        int "Intervalle de scan (ms)"
+        default 320
+    config BLE_SCAN_WINDOW_MS
+        int "Fenêtre de scan (ms) — < intervalle pour laisser l'air au Wi-Fi (radio partagée)"
+        default 200
+    config BLE_REBOOT_MQTT_DOWN_S
+        int "v0.2 — redémarrer si MQTT est coupé depuis N s (doublé à chaque garde consécutive, plafond 3600)"
+        default 300
+    config BLE_REBOOT_NO_ACK_S
+        int "v0.2 — redémarrer si le broker n'a accusé AUCUN statut QoS 1 depuis N s (session à demi ouverte)"
+        default 960
+    config BLE_REBOOT_SCAN_STALL_S
+        int "v0.2 — redémarrer si aucune annonce BLE n'a été reçue depuis N s (hôte NimBLE figé)"
+        default 600
+    config BLE_NTP_FALLBACK
+        string "v0.2 — serveur NTP de repli (après celui du DHCP) — la passerelle du VLAN des capteurs"
+        default "192.0.2.1"
+endmenu

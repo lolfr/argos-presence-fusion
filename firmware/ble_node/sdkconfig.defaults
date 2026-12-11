@@ -1,0 +1,40 @@
+# mln ble_node — BLE seul (NimBLE observateur), Wi-Fi station, MQTT sur TLS.
+CONFIG_IDF_TARGET="esp32"
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+# Bluetooth : contrôleur BLE seul + hôte NimBLE en OBSERVATEUR (pas de connexion, pas d'annonce)
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y
+CONFIG_BTDM_CTRL_MODE_BR_EDR_ONLY=n
+CONFIG_BTDM_CTRL_MODE_BTDM=n
+# ⚠️ Rôles NimBLE laissés par DÉFAUT (central+périphérique+annonceur+observateur) : en ne gardant que
+# l'observateur, `ble_gap.c` d'ESP-IDF v5.3.2 ne compile plus (ble_gap_call_conn_event_cb et
+# ble_gap_adv_active_instance non déclarés — bug de l'IDF, vérifié le 16/09). Le code n'utilise que le scan.
+CONFIG_BT_NIMBLE_NVS_PERSIST=n
+CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y
+# Radio partagée Wi-Fi / BLE
+CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y
+# Wi-Fi via protocol_examples_common (SSID/mot de passe : idf.py menuconfig → Example Connection Configuration)
+CONFIG_EXAMPLE_CONNECT_WIFI=y
+CONFIG_EXAMPLE_CONNECT_ETHERNET=n
+CONFIG_EXAMPLE_WIFI_SSID="A_RENSEIGNER"
+CONFIG_EXAMPLE_WIFI_PASSWORD="A_RENSEIGNER"
+CONFIG_EXAMPLE_CONNECT_IPV6=n
+# MQTT sur TLS avec certificat client
+CONFIG_MQTT_TRANSPORT_SSL=y
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=6144
+CONFIG_ESP_TLS_INSECURE=n
+# XIAO ESP32-S3 (corps des radars) : `idf.py set-target esp32s3` ; console sur l'USB-C natif pour que
+# `idf.py monitor` parle (symbole inconnu sur esp32 classique → ignoré). Port Mac = /dev/cu.usbmodemXXXX.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+# v0.2 (29/10/2026) — garde-fous : la tâche de publication est surveillée par le TWDT (30 s, panique =
+# redémarrage). Le 27/10 le nœud `chambre` est resté 37 h Wi-Fi associé, MQTT mort, sans jamais repartir.
+CONFIG_ESP_TASK_WDT_EN=y
+CONFIG_ESP_TASK_WDT_INIT=y
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=30
+# v0.2 — heure : serveur NTP fourni par le DHCP d'abord (option 42), puis CONFIG_BLE_NTP_FALLBACK, puis pool.
+# Sans heure, le statut part NON DATÉ et le juge ne peut pas juger sa fraîcheur (`ts: null` depuis le 16/09).
+CONFIG_LWIP_DHCP_GET_NTP_SRV=y
+CONFIG_LWIP_SNTP_MAX_SERVERS=3

@@ -1,0 +1,19 @@
+# Copier en config.toml (gitignoré). Les références biométriques vivent sur un volume chiffré.
+references = "/srv/argos/refs"
+
+[broker]
+hote = "mqtt.example.internal"
+port = 8884
+
+[tls]
+ca  = "certs/ca_chain.pem"
+crt = "certs/argos.crt"     # CN = argos
+key = "certs/argos.key"
+
+[vision]
+noeud = "salon"
+
+[juge]                      # surcharge des valeurs de Config (argos_juge.py)
+noeud_ble = "salon"
+seuil_similarite = 0.55
+ble_rssi_min = -72

@@ -1,0 +1,6 @@
+build/
+sdkconfig
+sdkconfig.old
+main/certs/*.pem
+main/certs/*.crt
+main/certs/*.key

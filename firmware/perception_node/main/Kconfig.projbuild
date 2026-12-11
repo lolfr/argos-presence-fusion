@@ -1,0 +1,31 @@
+menu "mln-argos"
+    config ARGOS_NOEUD
+        string "Nom du nœud (→ lifeos/vision/<nom>/perception, CN du certificat : vision-<nom>)"
+        default "salon"
+    config ARGOS_MQTT_URI
+        string "URI du broker (mTLS, CN du certificat client = username)"
+        default "mqtts://mqtt.example.internal:8884"
+    config ARGOS_STATUT_S
+        int "Période du battement lifeos/sys/vision-<nom>/status (s)"
+        default 300
+
+    menu "Calibrage caméra ↔ thermique (mesuré en phase P2)"
+        config ARGOS_TH_ECHELLE_X_PCT
+            int "Champ caméra / champ thermique, horizontal (%)"
+            default 75
+        config ARGOS_TH_ECHELLE_Y_PCT
+            int "Champ caméra / champ thermique, vertical (%)"
+            default 75
+        config ARGOS_TH_DX_PCT
+            int "Décalage horizontal des centres (% du champ thermique)"
+            default 0
+            range -50 50
+        config ARGOS_TH_DY_PCT
+            int "Décalage vertical des centres (% du champ thermique)"
+            default 0
+            range -50 50
+        config ARGOS_TH_MIROIR
+            bool "Image thermique en miroir horizontal"
+            default y
+    endmenu
+endmenu

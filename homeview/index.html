@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>argos · homeview</title>
+<!--
+  Homeview mln-argos — grammaire Koiné.
+  Mode démo (défaut) : rejoue homeview/demo.js, c'est-à-dire les décisions RÉELLES du juge
+  sur les scénarios simulés (sim/exporter_demo.py).
+  Mode bus : index.html?ws=wss://mqtt.example.internal:8443&n=salon
+  → s'abonne à lifeos/vision/<n>/niveau. Contenus affichés : FACTICES dans ce POC.
+-->
+<style>
+  :root {
+    --fond: #0e1310; --panneau: #141b17; --trait: #233029; --pale: #66786d; --texte: #c9d6cc;
+    --self: #ffb000; --infra: #4fdc86; --ai: #9b8cff; --ext: #46cfe0;
+    --mono: "JetBrains Mono", "Iosevka", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: var(--fond); color: var(--texte); font: 15px/1.45 var(--mono); }
+  body { display: grid; grid-template-rows: auto 1fr auto; }
+  body::after { /* trame CRT discrète */
+    content: ""; position: fixed; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px);
+  }
+
+  header { display: flex; gap: 28px; align-items: center; padding: 14px 24px; border-bottom: 1px solid var(--trait); flex-wrap: wrap; }
+  .marque { color: var(--infra); letter-spacing: .08em; }
+  .niveaux { display: flex; gap: 4px; }
+  .niveaux span { padding: 2px 10px; border: 1px solid var(--trait); color: var(--pale); }
+  .niveaux span.actif { background: var(--self); color: #1a1200; border-color: var(--self); font-weight: 700; }
+  .sujet { color: var(--self); min-width: 9ch; }
+  .preuves { display: flex; gap: 10px; color: var(--pale); font-size: 13px; }
+  .preuves .ok { color: var(--infra); }
+  .sim { color: var(--pale); font-size: 13px; }
+
+  main { padding: 28px 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; align-content: start; overflow: auto; }
+  main.monte > * { animation: tape .32s steps(8) both; }
+  @keyframes tape { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+  .carte { background: var(--panneau); border: 1px solid var(--trait); padding: 14px 16px 16px; min-height: 120px; }
+  .carte h2 { font-size: 12px; font-weight: 400; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 10px; display: flex; justify-content: space-between; }
+  .carte.self h2 { color: var(--self); } .carte.infra h2 { color: var(--infra); }
+  .carte.ai h2 { color: var(--ai); }     .carte.ext h2 { color: var(--ext); }
+  .carte ul { list-style: none; padding: 0; } .carte li { padding: 2px 0; }
+  .h { color: var(--pale); }
+  .carte li .h { display: inline-block; width: 7ch; }
+  .carte.masque { color: var(--pale); border-style: dashed; display: grid; place-items: center; text-align: center; }
+  .carte.masque b { color: #34463b; font-weight: 400; letter-spacing: .1em; display: block; margin-bottom: 6px; }
+  .large { grid-column: 1 / -1; }
+  .horloge { font-size: clamp(64px, 12vw, 150px); line-height: 1; color: var(--self); letter-spacing: -.02em; }
+  .veille .horloge { color: var(--pale); opacity: .55; }
+  .salut { font-size: 28px; color: var(--self); }
+  .jauge { color: var(--infra); }
+
+  footer { border-top: 1px solid var(--trait); padding: 10px 24px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+  footer button { font: inherit; background: none; color: var(--pale); border: 1px solid var(--trait); padding: 3px 9px; cursor: pointer; }
+  footer button:hover { color: var(--texte); }
+  footer button.actif { color: #1a1200; background: var(--self); border-color: var(--self); }
+  .resume { width: 100%; color: var(--texte); margin-top: 4px; }
+  .barre { width: 100%; height: 2px; background: var(--trait); }
+  .barre i { display: block; height: 100%; width: 0; background: var(--self); }
+</style>
+</head>
+<body>
+<header>
+  <span class="marque">▣ argos · <span id="noeud">salon</span></span>
+  <span class="niveaux" id="niveaux"><span>N0</span><span>N1</span><span>N2</span><span>N3</span></span>
+  <span class="sujet" id="sujet">—</span>
+  <span class="preuves" id="preuves"></span>
+  <span class="sim" id="scene"></span>
+</header>
+<main id="vue"></main>
+<footer id="pied"></footer>
+
+<script src="demo.js"></script>
+<script>
+// ───────────── contenus FACTICES (le POC ne consomme que le niveau) ─────────────
+const CONTENU = {
+  public: {
+    meteo: ["Ville", "16° ▒ voilé", "vent faible"],
+    bus: [["12", "Centre", "4 min"], ["34", "Gare", "11 min"]],
+    infra: { ok: 31, total: 32 },
+  },
+  laurent: {
+    agenda: [["10:30", "rendez-vous"], ["14:00", "appel"], ["18:30", "cours"]],
+    depart: ["10:02", "ligne 12 → Centre, marge 6 min"],
+    messages: [["viveka", "colis livré au point relais"], ["viveka", "réunion déplacée à 15 h"]],
+    taches: ["renouveler le certificat mqtt (J-9)", "racheter du gyokuro", "relire le CDC NetHealth v3"],
+    insight: "Sommeil plus court 3 nuits de suite ; le briefing propose d'avancer l'extinction des écrans.",
+    alertes: ["host-a · disque backup 81 % ▓▓▓▓▓▓▓▓░░"],
+  },
+  foyer: { courses: 6, agenda: [["19:00", "dîner"], ["20:30", "film"]] },
+};
+
+const $ = (id) => document.getElementById(id);
+const carte = (src, titre, corps, cls = "") =>
+  `<section class="carte ${src} ${cls}"><h2><span>${titre}</span><span>${{self:"◆",infra:"▣",ai:"◈",ext:"◎"}[src]}</span></h2>${corps}</section>`;
+const liste = (l) => `<ul>${l.map((x) => `<li>${Array.isArray(x) ? `<span class="h">${x[0]}</span>${x.slice(1).join(" · ")}` : x}</li>`).join("")}</ul>`;
+const masque = (quoi, niveau) =>
+  `<section class="carte masque"><div><b>▒▒▒▒▒▒▒▒▒▒</b>${quoi}<br>niveau ${niveau} requis</div></section>`;
+const jauge = (ok, tot, n = 10) => "▓".repeat(Math.round((ok / tot) * n)) + "░".repeat(n - Math.round((ok / tot) * n));
+const heure = () => new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+
+function rendre(niveau, sujet, sujets) {
+  const P = CONTENU.public, S = CONTENU[sujet] || null;
+  const h = `<section class="large"><div class="horloge">${heure()}</div></section>`;
+  const publics = [
+    carte("ext", "météo", `<div>${P.meteo[0]}</div><div style="font-size:24px">${P.meteo[1]}</div><div class="h">${P.meteo[2]}</div>`),
+    carte("ext", "prochains passages", liste(P.bus)),
+    carte("infra", "infra", `<span class="jauge">${jauge(P.infra.ok, P.infra.total)}</span> ${P.infra.ok}/${P.infra.total} services <span class="jauge">[ok]</span>`),
+  ];
+  if (niveau === 0) return `<section class="large veille"><div class="horloge">${heure()}</div><div class="h">veille</div></section>`;
+  if (niveau === 1) return [h, ...publics].join("");
+  if (niveau === 2 && !S) {               // plusieurs personnes connues : mode foyer
+    const F = CONTENU.foyer;
+    return [`<section class="large"><div class="salut">foyer · ${(sujets || []).join(", ")}</div></section>`,
+      ...publics, carte("self", "ce soir", liste(F.agenda)), carte("self", "courses", `${F.courses} articles sur la liste`),
+      masque("contenus personnels", 3)].join("");
+  }
+  const salut = `<section class="large"><div class="salut">bonjour, ${sujet}</div><div class="h">${heure()}</div></section>`;
+  const perso2 = [
+    carte("self", "agenda du jour", liste(S.agenda)),
+    carte("ext", "départ conseillé", `<div style="font-size:24px">${S.depart[0]}</div><div>${S.depart[1]}</div>`),
+  ];
+  if (niveau === 2) return [salut, ...perso2, ...publics.slice(0, 1),
+    masque("messages", 3), masque("tâches", 3), masque("analyses", 3)].join("");
+  return [salut, ...perso2,
+    carte("self", "messages", liste(S.messages)),
+    carte("self", "tâches", liste(S.taches.map((t) => "□ " + t))),
+    carte("ai", "analyse du jour", `<div>${S.insight}</div>`),
+    carte("infra", "alertes", liste(S.alertes)),
+  ].join("");
+}
+
+let courant = { niveau: -1, sujet: null };
+function appliquer(m) {
+  const vue = $("vue");
+  const monte = m.niveau > courant.niveau;
+  // descente : remplacement sec, sans animation — le privé disparaît dans l'image même
+  vue.classList.remove("monte");
+  vue.innerHTML = rendre(m.niveau, m.sujet, m.sujets);
+  if (monte) { void vue.offsetWidth; vue.classList.add("monte"); }
+  courant = { niveau: m.niveau, sujet: m.sujet };
+  [...$("niveaux").children].forEach((s, i) => s.classList.toggle("actif", i === m.niveau));
+  $("sujet").textContent = m.sujet || (m.sujets ? m.sujets.join(" + ") : "—");
+  const p = m.preuves || {};
+  $("preuves").innerHTML = m.niveau >= 2 && m.sujet
+    ? ["seul", "face", "clignement", "thermique", "ble"].map((k) => `<span class="${p[k] ? "ok" : ""}">${p[k] ? "[ok]" : "[--]"} ${k}</span>`).join("")
+      + (p.similarite != null ? `<span>sim ${p.similarite.toFixed(2)}</span>` : "")
+    : "";
+}
+
+// ───────────────────────────── mode démo ─────────────────────────────
+const params = new URLSearchParams(location.search);
+let minuteurs = [], lecture = null;
+function jouer(nom, enchainer) {
+  minuteurs.forEach(clearTimeout); minuteurs = []; cancelAnimationFrame(lecture);
+  const sc = window.ARGOS_DEMO[nom];
+  document.querySelectorAll("footer button").forEach((b) => b.classList.toggle("actif", b.dataset.nom === nom));
+  $("resume").textContent = `${nom} — ${sc.resume}`;
+  courant = { niveau: -1, sujet: null };
+  const debut = performance.now();
+  sc.etapes.forEach((e) => minuteurs.push(setTimeout(() => {
+    appliquer(e);
+    $("scene").textContent = `visages ${e.visages} · corps ${e.corps}`;
+  }, e.t)));
+  const avancer = () => {
+    const f = Math.min(1, (performance.now() - debut) / sc.duree);
+    $("barre").style.width = (f * 100) + "%";
+    if (f < 1) lecture = requestAnimationFrame(avancer);
+    else if (enchainer) { const noms = Object.keys(window.ARGOS_DEMO); minuteurs.push(setTimeout(() => jouer(noms[(noms.indexOf(nom) + 1) % noms.length], true), 1500)); }
+  };
+  avancer();
+}
+
+function demo() {
+  const noms = Object.keys(window.ARGOS_DEMO);
+  $("pied").innerHTML = `<span class="h" style="margin-right:6px">scénarios ›</span>`
+    + noms.map((n) => `<button data-nom="${n}">${n}</button>`).join("")
+    + `<button data-nom="*">▶ tout enchaîner</button><div class="resume" id="resume"></div><div class="barre"><i id="barre"></i></div>`;
+  $("pied").onclick = (ev) => {
+    const n = ev.target.dataset && ev.target.dataset.nom; if (!n) return;
+    n === "*" ? jouer(noms[0], true) : jouer(n, false);
+  };
+  jouer("valide", false);
+}
+
+// ───────────────────────────── mode bus ─────────────────────────────
+function bus(url, noeud) {
+  $("pied").innerHTML = `<span id="etat-bus">bus · connexion à ${url}…</span>`;
+  const s = document.createElement("script");
+  s.src = "https://unpkg.com/mqtt@5/dist/mqtt.min.js";   // à vendoriser à côté de index.html
+  s.onload = () => {
+    const c = mqtt.connect(url);
+    c.on("connect", () => { $("etat-bus").textContent = `bus · lifeos/vision/${noeud}/niveau`; c.subscribe(`lifeos/vision/${noeud}/niveau`); });
+    c.on("message", (_, m) => appliquer(JSON.parse(m.toString())));
+    c.on("error", (e) => $("etat-bus").textContent = "bus · erreur " + e.message);
+  };
+  document.head.appendChild(s);
+  appliquer({ niveau: 0, sujet: null });
+}
+
+$("noeud").textContent = params.get("n") || "salon";
+params.get("ws") ? bus(params.get("ws"), params.get("n") || "salon") : demo();
+setInterval(() => document.querySelectorAll(".horloge").forEach((e) => e.textContent = heure()), 10_000);
+</script>
+</body>
+</html>
